@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Планировщик</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--pn:#171a21;--ln:#262b36;--tx:#e9ebf0;--mu:#8b92a3;--ac:#3fc1a5;--hv:#1f232d;--rd:#f0605d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root.light{color-scheme:light;--bg:#f5f6f8;--pn:#ffffff;--ln:#e2e5eb;--tx:#171a21;--mu:#667085;--ac:#0f9d83;--hv:#eef0f4;--rd:#d93f3c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:10px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;border:1px solid var(--ln);background:transparent;color:var(--tx);cursor:pointer;font:inherit;white-space:nowrap}
+.btn:hover{background:var(--hv)}
+.btn.on{background:var(--ac);border-color:var(--ac);color:#0b1210;font-weight:500}
+.ghost{border-color:transparent;color:var(--mu)}
+.inp{background:var(--bg);border:1px solid var(--ln);color:var(--tx);border-radius:8px;padding:7px 10px;font:inherit;width:100%;outline:none}
+.inp:focus,.btn:focus-visible{border-color:var(--ac);box-shadow:0 0 0 2px color-mix(in srgb,var(--ac) 30%,transparent)}
+.mu{color:var(--mu)}
+.chk{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--mu);display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;background:transparent;color:#0b1210;padding:0}
+.chk.d{background:var(--ac);border-color:var(--ac)}
+.sw{width:36px;height:20px;border-radius:99px;background:var(--ln);position:relative;border:0;cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--tx);transition:transform .15s}
+.sw.on{background:var(--ac)}.sw.on::after{transform:translateX(16px);background:#0b1210}
+.blk{position:absolute;border-radius:6px;padding:3px 6px;overflow:hidden;font-size:12px;line-height:1.25}
+.act{opacity:0}.group:hover .act,.group:focus-within .act{opacity:1}
+@media(max-width:768px){.act{opacity:1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<script type="text/babel">
+const {useState,useEffect,useRef}=React;
+const Ic=({d,s=16})=><svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
+const I={
+ l:<path d="m15 18-6-6 6-6"/>,r:<path d="m9 18 6-6-6-6"/>,x:<path d="M18 6 6 18M6 6l12 12"/>,
+ tr:<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>,ck:<path d="M20 6 9 17l-5-5"/>,
+ cal:<g><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></g>,
+ set:<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>,
+ sun:<g><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g>,
+ moon:<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>,
+ clk:<g><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g>,
+ al:<path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>,
+ ed:<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>};
+
+// ---------- данные ----------
+const EN='Иностранный язык 2 (B2)',AL='Алгоритмы и структура данных',MA='Математический анализ 1',HI='История Казахстана (Гос. экзамен)',CY='Введение в кибербезопасность',PE='Физическая культура';
+const R=x=>'Ауд. '+x;
+const D=(d,n,k,r,t,...sl)=>sl.map(x=>{const[s,e]=x.split('-');return{d,s,e,n,k,r,t,w:0}});
+const DEF=[
+...D(1,EN,'Практика',R('C1.2.226P'),'Абдашим Д.Е.','08:00-08:50','09:00-09:50'),
+...D(2,AL,'Практика',R('C1.1.244K'),'Естебек Р.Н.','09:00-09:50'),
+...D(2,MA,'Лекция',R('C1.3.361'),'Сарсеналы Д.С.','10:00-10:50'),
+...D(2,HI,'Лекция','Актовый зал','Имангалиев А.Т.','11:00-11:50','12:00-12:50'),
+...D(3,AL,'Практика',R('C1.1.244K'),'Естебек Р.Н.','08:00-08:50','09:00-09:50'),
+...D(3,HI,'Практика',R('C1.3.322'),'Имангалиев А.Т.','10:00-10:50','11:00-11:50'),
+...D(3,CY,'Практика',R('C1.1.242K'),'Есенғалиев Ә.М.','12:00-12:50','13:05-13:55'),
+...D(4,MA,'Лекция',R('C1.3.366L'),'Сарсеналы Д.С.','10:00-10:50','11:00-11:50'),
+...D(4,CY,'Лекция','Онлайн (learn.astanait.edu.kz)','','12:00-12:50','13:05-13:55'),
+...D(5,HI,'Практика','Онлайн','Имангалиев А.Т.','19:00-19:50'),
+...D(6,EN,'Практика',R('C1.2.226P'),'Абдашим Д.Е.','08:00-08:50'),
+...D(6,MA,'Практика',R('C1.1.347P'),'Сабыржан Е.Т.','09:00-09:50','10:00-10:50'),
+...D(6,CY,'Практика',R('C1.1.242K'),'Есенғалиев Ә.М.','11:00-11:50'),
+...D(6,PE,'Практика','Спорт зал','','16:00-16:50')];
+const HOL=[['01-01','Новый год'],['01-02','Новый год'],['01-07','Рождество'],['03-08','Международный женский день'],['03-21','Наурыз'],['03-22','Наурыз'],['03-23','Наурыз'],['05-01','День единства народа'],['05-07','День защитника Отечества'],['05-09','День Победы'],['07-06','День Столицы'],['08-30','День Конституции'],['10-25','День Республики'],['12-16','День Независимости'],['12-17','День Независимости']];
+const KEY='planner.v1';
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}};
+
+// ---------- утилиты ----------
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const tm=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
+const ft=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`;
+const wd=s=>(pd(s).getDay()+6)%7+1;
+const isoW=s=>{const d=pd(s);d.setDate(d.getDate()+3-(d.getDay()+6)%7);const w1=new Date(d.getFullYear(),0,4);return 1+Math.round(((d-w1)/864e5-3+(w1.getDay()+6)%7)/7)};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h};
+const wIcon=c=>c===0?'☀️':c<3?'⛅':c<4?'☁️':c<50?'🌫️':c<70?'🌧️':c<80?'❄️':c<90?'🌦️':'⛈️';
+const WDN={понедельник:1,вторник:2,среду:3,среда:3,четверг:4,пятницу:5,пятница:5,субботу:6,суббота:6,воскресенье:7,пн:1,вт:2,ср:3,чт:4,пт:5,сб:6,вс:7};
+
+function parse(txt,base,today){
+ let s=' '+txt+' ',date=base,start='',end='',m;
+ if(m=s.match(/(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})/)){start=ft(+m[1]*60+ +m[2]);end=ft(+m[3]*60+ +m[4]);s=s.replace(m[0],' ')}
+ else if(m=s.match(/(?:\s(?:в|с|к|до)\s+)?(\d{1,2}):(\d{2})/)){start=ft(+m[1]*60+ +m[2]);s=s.replace(m[0],' ')}
+ let dur=60;
+ if(m=s.match(/\s(?:на\s+)?(\d+(?:[.,]5)?)\s*(мин[а-я]*|час[а-я]*|ч)(?=\s)/i)){const n=parseFloat(m[1].replace(',','.'));dur=/^м/i.test(m[2])?n:n*60;s=s.replace(m[0],' ')}
+ if(m=s.match(/\s(\d{1,2})\.(\d{2})(?=\s)/)){const y=pd(today).getFullYear();date=`${y}-${m[2]}-${pad(+m[1])}`;s=s.replace(m[0],' ')}
+ else if(/\sпослезавтра(?=\s)/i.test(s)){date=addD(today,2);s=s.replace(/\sпослезавтра(?=\s)/i,' ')}
+ else if(/\sзавтра(?=\s)/i.test(s)){date=addD(today,1);s=s.replace(/\sзавтра(?=\s)/i,' ')}
+ else if(/\sсегодня(?=\s)/i.test(s)){date=today;s=s.replace(/\sсегодня(?=\s)/i,' ')}
+ else if(m=s.match(/(?:\s+(?:в|на|до))?\s+(понедельник|вторник|среду|среда|четверг|пятницу|пятница|субботу|суббота|воскресенье|пн|вт|ср|чт|пт|сб|вс)(?=\s)/i)){
+  const diff=((WDN[m[1].toLowerCase()]-wd(today)+7)%7)||7;date=addD(today,diff);s=s.replace(m[0],' ')}
+ let title=s.replace(/\s+/g,' ').trim().replace(/\s(в|на|к|до|с)$/i,'');
+ title=title.charAt(0).toUpperCase()+title.slice(1);
+ if(start&&!end)end=ft(Math.min(1439,tm(start)+dur));
+ return{title,date,start,end};
+}
+function lanes(items){
+ const s=[...items].sort((x,y)=>x.a-y.a||y.b-x.b),out=[];let cl=[],end=0;
+ const flush=()=>{const n=Math.max(1,...cl.map(c=>c.l+1));cl.forEach(c=>out.push({...c,n}));cl=[]};
+ for(const it of s){if(cl.length&&it.a>=end){flush();end=0}
+  const used=cl.filter(c=>c.b>it.a).map(c=>c.l);let l=0;while(used.includes(l))l++;
+  cl.push({...it,l});end=Math.max(end,it.b)}
+ flush();return out;
+}
+
+// ---------- модалки ----------
+function Modal({title,onClose,children}){return(
+ <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,.55)'}} onMouseDown={e=>e.target===e.currentTarget&&onClose()}>
+  <div className="card w-full max-w-lg p-4 max-h-[90vh] overflow-auto">
+   <div className="flex items-center justify-between mb-3"><h2 className="font-semibold text-base">{title}</h2><button className="btn ghost" onClick={onClose} aria-label="Закрыть"><Ic d={I.x}/></button></div>
+   {children}
+  </div></div>)}
+
+function SchedModal({sched,onSave,onClose}){
+ const [t,setT]=useState('[\n'+sched.map(x=>JSON.stringify(x)).join(',\n')+'\n]');const [err,setErr]=useState('');
+ const save=()=>{try{const a=JSON.parse(t);if(!Array.isArray(a))throw 0;
+  const ok=a.filter(x=>x.d>=1&&x.d<=7&&/^\d{1,2}:\d{2}$/.test(x.s)&&/^\d{1,2}:\d{2}$/.test(x.e)).map(x=>({d:+x.d,s:x.s,e:x.e,n:x.n||'Занятие',k:x.k||'',r:x.r||'',t:x.t||'',w:+x.w||0}));
+  onSave(ok);onClose()}catch(e){setErr('Не получилось прочитать JSON. Проверьте запятые и кавычки.')}};
+ return <Modal title="Моё расписание" onClose={onClose}>
+  <p className="mu text-xs mb-2">Одна строка — одно занятие. d: день недели (1 — пн … 7 — вс), s и e: начало и конец, w: неделя (0 — каждая, 1 — нечётная, 2 — чётная). Вставьте свой JSON и сохраните.</p>
+  <textarea className="inp" style={{fontFamily:'ui-monospace,Menlo,monospace',fontSize:11,whiteSpace:'pre'}} rows={14} value={t} onChange={e=>setT(e.target.value)} spellCheck={false}/>
+  {err&&<p className="text-xs mt-2" style={{color:'var(--rd)'}}>{err}</p>}
+  <div className="flex gap-2 mt-3"><button className="btn on" onClick={save}>Сохранить расписание</button><button className="btn" onClick={()=>{onSave(DEF);onClose()}}>Вернуть расписание по умолчанию</button></div>
+ </Modal>}
+
+function SetModal({set,setSet,data,onImport,onClose}){
+ const [city,setCity]=useState(set.city);const [msg,setMsg]=useState('');const [j,setJ]=useState(data);const ta=useRef();
+ const find=async()=>{try{const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=ru`);const x=await r.json();const c=x.results&&x.results[0];
+  if(c){setSet(s=>({...s,city:c.name,lat:c.latitude,lon:c.longitude}));setMsg('Город сохранён: '+c.name)}else setMsg('Город не найден. Проверьте название.')}catch(e){setMsg('Нет доступа к сервису погоды. Попробуйте при открытом интернете.')}};
+ const copy=()=>{try{ta.current.select();document.execCommand('copy');setMsg('Данные скопированы')}catch(e){setMsg('Выделите текст и скопируйте вручную')}};
+ const imp=()=>{try{const o=JSON.parse(j);if(typeof o!=='object'||!o)throw 0;onImport(o);setMsg('Данные импортированы')}catch(e){setMsg('Не получилось прочитать JSON')}};
+ return <Modal title="Настройки" onClose={onClose}>
+  <label className="mu text-xs">Город для погоды</label>
+  <div className="flex gap-2 mt-1 mb-3"><input className="inp" value={city} onChange={e=>setCity(e.target.value)} onKeyDown={e=>e.key==='Enter'&&find()}/><button className="btn" onClick={find}>Найти</button></div>
+  <div className="flex items-center justify-between mb-3"><span>Светлая тема</span><button className={'sw'+(set.theme==='light'?' on':'')} onClick={()=>setSet(s=>({...s,theme:s.theme==='light'?'dark':'light'}))} role="switch" aria-checked={set.theme==='light'} aria-label="Светлая тема"/></div>
+  <label className="mu text-xs">Все данные (JSON): задачи, расписание, настройки</label>
+  <textarea ref={ta} className="inp mt-1" style={{fontFamily:'ui-monospace,Menlo,monospace',fontSize:11}} rows={8} value={j} onChange={e=>setJ(e.target.value)} spellCheck={false}/>
+  <div className="flex gap-2 mt-2"><button className="btn" onClick={copy}>Экспорт: копировать</button><button className="btn on" onClick={imp}>Импорт: применить</button></div>
+  {msg&&<p className="text-xs mt-2 mu">{msg}</p>}
+ </Modal>}
+
+function TaskModal({t,onSave,onDel,onClose}){
+ const [f,setF]=useState(t);const u=(k,v)=>setF(x=>({...x,[k]:v}));
+ const save=()=>{let{start,end}=f;if(start&&!end)end=ft(Math.min(1439,tm(start)+60));if(!start)end='';onSave({...f,title:f.title.trim()||'Без названия',end});onClose()};
+ return <Modal title="Задача" onClose={onClose}>
+  <input className="inp mb-2" value={f.title} onChange={e=>u('title',e.target.value)} autoFocus onKeyDown={e=>e.key==='Enter'&&save()}/>
+  <div className="grid grid-cols-3 gap-2"><div><label className="mu text-xs">Дата</label><input type="date" className="inp" value={f.date} onChange={e=>u('date',e.target.value)}/></div>
+  <div><label className="mu text-xs">Начало</label><input type="time" className="inp" value={f.start} onChange={e=>u('start',e.target.value)}/></div>
+  <div><label className="mu text-xs">Конец</label><input type="time" className="inp" value={f.end} onChange={e=>u('end',e.target.value)}/></div></div>
+  <p className="mu text-xs mt-2">Очистите время, чтобы задача попала в блок «Без времени».</p>
+  <div className="flex gap-2 mt-3"><button className="btn on" onClick={save}>Сохранить</button><button className="btn" onClick={()=>{onDel(f);onClose()}}><Ic d={I.tr}/>Удалить</button></div>
+ </Modal>}
+
+// ---------- приложение ----------
+function App(){
+ const init=useRef(load()).current;
+ const today0=ymd(new Date());
+ const [tasks,setTasks]=useState(init.tasks||[]);
+ const [sched,setSched]=useState(init.sched||DEF);
+ const [set,setSet]=useState({theme:'dark',city:'Астана',lat:51.17,lon:71.45,hol:{},...(init.set||{})});
+ const [day,setDay]=useState(today0);
+ const [q,setQ]=useState('');
+ const [modal,setModal]=useState(null);
+ const [toast,setToast]=useState(null);
+ const [w,setW]=useState(null);
+ const [tick,setTick]=useState(0);
+ const inp=useRef(),tt=useRef();
+ const today=ymd(new Date());
+ useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify({tasks,sched,set}))}catch(e){}},[tasks,sched,set]);
+ useEffect(()=>{document.documentElement.classList.toggle('light',set.theme==='light')},[set.theme]);
+ useEffect(()=>{const i=setInterval(()=>setTick(t=>t+1),60000);return()=>clearInterval(i)},[]);
+ useEffect(()=>{let ok=true;setW(null);
+  fetch(`https://api.open-meteo.com/v1/forecast?latitude=${set.lat}&longitude=${set.lon}&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&start_date=${day}&end_date=${day}`)
+  .then(r=>r.json()).then(j=>{if(!ok)return;const d=j.daily;if(d&&d.time&&d.time[0])setW({c:d.weathercode[0],hi:Math.round(d.temperature_2m_max[0]),lo:Math.round(d.temperature_2m_min[0]),p:d.precipitation_probability_max[0]});else setW(false)}).catch(()=>ok&&setW(false));
+  return()=>{ok=false}},[day,set.lat,set.lon]);
+
+ const note=(msg,undo)=>{clearTimeout(tt.current);setToast({msg,undo});tt.current=setTimeout(()=>setToast(null),5000)};
+ const upd=(id,p)=>setTasks(ts=>ts.map(t=>t.id===id?{...t,...p}:t));
+ const del=t=>{setTasks(ts=>ts.filter(x=>x.id!==t.id));note('Удалено: '+t.title,()=>{setTasks(ts=>[...ts,t]);setToast(null)})};
+ const dl=d=>d===today?'сегодня':d===addD(today,1)?'завтра':pd(d).toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
+ const add=()=>{const v=q.trim();if(!v)return;const t=parse(v,day,today);if(!t.title)return;
+  setTasks(ts=>[...ts,{id:uid(),done:false,...t}]);setQ('');note(`Добавлено: ${t.title} (${dl(t.date)}${t.start?', '+t.start+'–'+t.end:''})`)};
+
+ // день
+ const hn=HOL.find(h=>h[0]===day.slice(5));
+ const isHol=set.hol[day]!==undefined?set.hol[day]:!!hn;
+ const wk=isoW(day);
+ const cls=isHol?[]:sched.filter(x=>x.d===wd(day)&&(!x.w||x.w===(wk%2?1:2)));
+ const hard=tasks.filter(t=>t.date===day&&t.start);
+ const flex=tasks.filter(t=>!t.start&&(t.date===day||(day===today&&t.date<today&&!t.done)));
+ const items=[...cls.map((c,i)=>({id:'c'+i,k:'c',a:tm(c.s),b:tm(c.e),c})),...hard.map(t=>({id:t.id,k:'t',a:tm(t.start),b:t.end?tm(t.end):tm(t.start)+60,t}))];
+ const conf=new Set();items.forEach(x=>items.forEach(y=>{if(x!==y&&(x.k==='t'||y.k==='t')&&x.a<y.b&&y.a<x.b)conf.add(x.id)}));
+ const H0=Math.min(7,...items.map(x=>Math.floor(x.a/60))),H1=Math.max(23,...items.map(x=>Math.ceil(x.b/60))),PX=56;
+ const hrs=[];for(let h=H0;h<=H1;h++)hrs.push(h);
+ const now=new Date(),nm=now.getHours()*60+now.getMinutes();
+
+ const assign=t=>{const from=day===today?Math.max(480,Math.ceil(nm/15)*15):480;let m=null;
+  for(let x=from;x+60<=1320;x+=15){if(!items.some(i=>x<i.b&&i.a<x+60)){m=x;break}}
+  if(m===null)note('В этот день нет свободного часа');else upd(t.id,{date:day,start:ft(m),end:ft(m+60)})};
+ const drop=e=>{e.preventDefault();const id=e.dataTransfer.getData('text');const t=tasks.find(x=>x.id===id);if(!t)return;
+  const r=e.currentTarget.getBoundingClientRect();const m=Math.max(H0*60,Math.min(1380,Math.round(((e.clientY-r.top)/PX*60+H0*60)/15)*15));
+  const dur=t.start&&t.end?tm(t.end)-tm(t.start):60;upd(id,{date:day,start:ft(m),end:ft(Math.min(1439,m+dur))})};
+
+ useEffect(()=>{const f=e=>{const el=document.activeElement,typing=el&&/INPUT|TEXTAREA|SELECT/.test(el.tagName);
+  if(e.key==='Escape'){setModal(null);el&&el.blur&&el.blur();return}
+  if(typing||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();
+  if(['n','т','/','.'].includes(k)){e.preventDefault();inp.current&&inp.current.focus()}
+  else if(k==='t'||k==='е')setDay(today);
+  else if(k==='arrowleft')setDay(d=>addD(d,-1));else if(k==='arrowright')setDay(d=>addD(d,1))};
+  window.addEventListener('keydown',f);return()=>window.removeEventListener('keydown',f)},[today]);
+
+ const toggleHol=()=>{const next=!isHol,h={...set.hol};if(next===!!hn)delete h[day];else h[day]=next;setSet(s=>({...s,hol:h}))};
+ const label=pd(day).toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+ const data=JSON.stringify({tasks,sched,set},null,1);
+ const imp=o=>{if(Array.isArray(o.tasks))setTasks(o.tasks);if(Array.isArray(o.sched))setSched(o.sched);if(o.set)setSet(s=>({...s,...o.set}))};
+ const Chk=({t})=><button className={'chk'+(t.done?' d':'')} onClick={()=>upd(t.id,{done:!t.done})} aria-label="Отметить выполненной">{t.done&&<Ic d={I.ck} s={12}/>}</button>;
+
+ return(
+ <div className="max-w-6xl mx-auto p-3 md:p-5">
+  <div className="flex flex-wrap items-center gap-2 mb-3">
+   <button className="btn ghost" onClick={()=>setDay(d=>addD(d,-1))} aria-label="Предыдущий день"><Ic d={I.l}/></button>
+   <button className={'btn'+(day===today?' on':'')} onClick={()=>setDay(today)}>Сегодня</button>
+   <button className={'btn'+(day===addD(today,1)?' on':'')} onClick={()=>setDay(addD(today,1))}>Завтра</button>
+   <button className="btn ghost" onClick={()=>setDay(d=>addD(d,1))} aria-label="Следующий день"><Ic d={I.r}/></button>
+   <input type="date" className="inp" style={{width:150}} value={day} onChange={e=>e.target.value&&setDay(e.target.value)} aria-label="Выбрать дату"/>
+   <div className="flex-1"/>
+   <button className="btn" onClick={()=>setModal('sched')}><Ic d={I.cal}/>Моё расписание</button>
+   <button className="btn ghost" onClick={()=>setSet(s=>({...s,theme:s.theme==='light'?'dark':'light'}))} aria-label="Сменить тему"><Ic d={set.theme==='light'?I.moon:I.sun}/></button>
+   <button className="btn ghost" onClick={()=>setModal('set')} aria-label="Настройки"><Ic d={I.set}/></button>
+  </div>
+
+  <div className="card p-3 mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+   <div><div className="text-lg font-semibold" style={{textTransform:'capitalize'}}>{label}</div><div className="mu text-xs">Неделя {wk}, {wk%2?'нечётная':'чётная'}{isHol&&hn?' · '+hn[1]:''}</div></div>
+   <div className="flex-1"/>
+   <div className="text-sm" title={w===false?'Погода недоступна: нет соединения с Open-Meteo':set.city}>
+    <span className="mu">{set.city}: </span>{w===null?'…':w===false?'—':<span>{wIcon(w.c)} {w.hi}°/{w.lo}° · осадки {w.p??0}%</span>}</div>
+   <label className="flex items-center gap-2 cursor-pointer"><span>Праздничный день</span><button className={'sw'+(isHol?' on':'')} onClick={toggleHol} role="switch" aria-checked={isHol} aria-label="Праздничный день"/></label>
+  </div>
+
+  <input ref={inp} className="inp mb-3" style={{padding:'11px 12px',fontSize:15}} value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')add();if(e.key==='Escape')e.target.blur()}}
+   placeholder="Быстрый ввод (N или /): «Сделать лабу по C++ завтра» или «Тренировка сегодня 18:00-19:30»"/>
+
+  <div className="grid gap-3 md:grid-cols-[300px_1fr] items-start">
+   <div className="card p-3">
+    <div className="font-semibold mb-2">Без времени <span className="mu font-normal">· {flex.filter(t=>!t.done).length}</span></div>
+    {flex.length===0&&<p className="mu text-xs">Здесь появятся задачи с дедлайном на этот день. Нажмите N и напишите, что нужно сделать.</p>}
+    {flex.map(t=>(
+     <div key={t.id} className="group flex items-center gap-2 py-1.5 rounded-md" draggable onDragStart={e=>e.dataTransfer.setData('text',t.id)}>
+      <Chk t={t}/>
+      <span className="flex-1 min-w-0 cursor-pointer" style={{textDecoration:t.done?'line-through':'none',opacity:t.done?.5:1}} onClick={()=>setModal({t})}>{t.title}{t.date<today&&<span className="text-xs ml-1" style={{color:'var(--rd)'}}>с {dl(t.date)}</span>}</span>
+      <button className="btn ghost act" style={{padding:4}} onClick={()=>assign(t)} title="Поставить в свободное окно" aria-label="Поставить в свободное окно"><Ic d={I.clk}/></button>
+      <button className="btn ghost act" style={{padding:4}} onClick={()=>del(t)} title="Удалить" aria-label="Удалить"><Ic d={I.tr}/></button>
+     </div>))}
+    <p className="mu text-xs mt-2">Перетащите задачу в сетку или нажмите на часы — она встанет в первое свободное окно.</p>
+   </div>
+
+   <div className="card p-3">
+    {isHol&&<div className="text-sm mb-2 p-2 rounded-md" style={{background:'var(--hv)'}}>{hn&&set.hol[day]===undefined?hn[1]:'Выходной'}: пары скрыты, весь день свободен.</div>}
+    {!isHol&&cls.length===0&&<div className="mu text-xs mb-2">В этот день занятий нет.</div>}
+    <div className="relative" style={{height:(H1-H0)*PX}} onDragOver={e=>e.preventDefault()} onDrop={drop}>
+     {hrs.map(h=><div key={h} className="absolute left-0 right-0" style={{top:(h-H0)*PX,borderTop:'1px solid var(--ln)'}}><span className="mu absolute text-[11px]" style={{top:-8,left:0,background:'var(--pn)',paddingRight:4}}>{pad(h)}:00</span></div>)}
+     <div className="absolute" style={{left:46,right:0,top:0,bottom:0}}>
+      {lanes(items).map(it=>{const top=(it.a-H0*60)/60*PX,h=Math.max(22,(it.b-it.a)/60*PX-2),cf=conf.has(it.id);
+       const st={top,height:h,left:`${it.l/it.n*100}%`,width:`calc(${100/it.n}% - 3px)`};
+       if(it.k==='c'){const c=it.c,hu=hue(c.n);return <div key={it.id} className="blk" style={{...st,background:`hsl(${hu} 55% 50% / .16)`,borderLeft:`3px solid hsl(${hu} 65% 60%)`,outline:cf?'1.5px dashed var(--rd)':'none'}} title={`${c.n}\n${c.k} · ${c.r}\n${c.t}`}>
+        <div className="font-medium">{c.n}</div><div className="mu">{c.s}–{c.e} · {c.k}{c.r&&' · '+c.r}</div>{c.t&&h>60&&<div className="mu">{c.t}</div>}</div>}
+       const t=it.t;return <div key={it.id} className="blk group" draggable onDragStart={e=>e.dataTransfer.setData('text',t.id)}
+        style={{...st,background:cf?'color-mix(in srgb,var(--rd) 18%,var(--pn))':'color-mix(in srgb,var(--ac) 20%,var(--pn))',borderLeft:`3px solid ${cf?'var(--rd)':'var(--ac)'}`,outline:cf?'1.5px solid var(--rd)':'none',opacity:t.done?.55:1,zIndex:2}}>
+        <div className="flex items-start gap-1.5"><Chk t={t}/><div className="flex-1 min-w-0"><div className="font-medium" style={{textDecoration:t.done?'line-through':'none'}}>{t.title}</div><div className="mu">{t.start}–{t.end}{cf&&<span style={{color:'var(--rd)'}}> · конфликт</span>}</div></div>
+        <button className="btn ghost act" style={{padding:2}} onClick={()=>setModal({t})} aria-label="Редактировать"><Ic d={I.ed} s={14}/></button>
+        <button className="btn ghost act" style={{padding:2}} onClick={()=>del(t)} aria-label="Удалить"><Ic d={I.tr} s={14}/></button></div></div>})}
+      {day===today&&nm>=H0*60&&nm<=H1*60&&<div className="absolute left-0 right-0" style={{top:(nm-H0*60)/60*PX,borderTop:'2px solid var(--rd)',zIndex:3,pointerEvents:'none'}} data-t={tick}/>}
+     </div>
+    </div>
+   </div>
+  </div>
+
+  {toast&&<div className="card fixed left-1/2 flex items-center gap-3 px-4 py-2 z-50" style={{transform:'translateX(-50%)',bottom:'calc(20px + env(safe-area-inset-bottom,0px))',boxShadow:'0 6px 24px rgba(0,0,0,.35)'}}>
+   <span>{toast.msg}</span>{toast.undo&&<button className="btn on" onClick={toast.undo}>Отменить</button>}</div>}
+  {modal==='sched'&&<SchedModal sched={sched} onSave={setSched} onClose={()=>setModal(null)}/>}
+  {modal==='set'&&<SetModal set={set} setSet={setSet} data={data} onImport={imp} onClose={()=>setModal(null)}/>}
+  {modal&&modal.t&&<TaskModal t={modal.t} onSave={t=>upd(t.id,t)} onDel={del} onClose={()=>setModal(null)}/>}
+ </div>);
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
